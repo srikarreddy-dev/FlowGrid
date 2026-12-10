@@ -20,7 +20,7 @@ Given a RunJournal database containing two run IDs, use `from flowgrid.run_compa
 | Edition | Scope | Release requirement |
 |---|---|---|
 | Community | Existing documented core | Available; version and limitations in README |
-| Pro | Read-only run status comparison; Task-level failure diagnosis, bounded run exports and revision-aware comparison | Preview available; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
+| Pro | Read-only run and task-state comparison; dependency-cause diagnosis, bounded run exports and revision-aware comparison | Preview available; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
 | Team | Shared workflow catalog, scoped operator actions, review and configuration versioning | Planned; demonstrate scope isolation, authorized collaboration, configuration history and conflict handling |
 | Enterprise | Durable isolated execution, access control, audit/retention, recovery and side-effect testing | Planned; threat model, least privilege, recovery/retention tests, independent review and support terms |
 | Commercial/OEM | Support, integration and separately negotiated add-ons | Not offered; ownership, dependency and written agreement review required |
@@ -40,3 +40,7 @@ Existing MIT grants remain unchanged. Publicly released preview code is not prop
 - [ ] Confirm ownership and notices; obtain approval of commercial terms.
 - [ ] Publish versioned artifacts, user/administrator guides and upgrade/rollback notes.
 - [ ] Independently review and document support/security contact arrangements.
+
+## Task comparison preview
+
+Call `compare_task_states(path, baseline, candidate)` from `flowgrid.run_compare` to compare the most recent recorded state and attempt count per task. Added or removed task names have a null side. It uses a read-only SQLite snapshot and rejects more than 10,000 returned rows. No task output or error text is returned. This is metadata comparison, not dependency-cause inference; compare equivalent workflow definitions and do not use the report to resume a run automatically.
