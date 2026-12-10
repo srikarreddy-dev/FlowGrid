@@ -1,40 +1,36 @@
 # FlowGrid
 
-## v0.9.0 development preview
+**A bounded-concurrency DAG workflow engine for Python.**  
+**Version:** 1.0.0-rc.1 · **Status:** Release candidate, not a distributed orchestrator.
 
-Explicit JSON-result checkpoint recovery, workflow revision checks, read-only journal pagination and a synthetic resume demo. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+FlowGrid validates task dependencies, executes ready work with bounded concurrency, applies retries and records execution history. Its opt-in recovery runner checkpoints JSON-compatible task results in SQLite.
 
-## v0.4.0 milestone
+## Capabilities
 
-Task retry_delay and backoff_multiplier configure bounded exponential delay between attempts. Retry waits occupy a worker; no hard timeout or forced cancellation.
-
-## v0.3.0 milestone
-
-Export a workflow and optional execution report as Graphviz DOT via flowgrid.visualize.to_dot. Scheduling now limits outstanding futures to max_workers, not just active threads. DOT rendering is external.
-
-A dependency-aware workflow engine with DAG validation, bounded concurrent execution, retries, explicit task states and an optional SQLite run journal.
+- DAG validation, deterministic scheduling and bounded concurrent execution.
+- Explicit task states, dependency failure/skip behavior and bounded retries.
+- SQLite run journal with task-state events and read-only run inspection.
+- Graphviz DOT export for workflow visualization.
+- Opt-in checkpoint/recovery for JSON-compatible, idempotent tasks.
+- Workflow revision/graph fingerprint checks and resumable execution demo.
 
 ## Quick start
 
-    python -m pip install -e .
-    python examples/basic.py
-    pytest
+Requires Python 3.11+.
 
-## SQLite journal
+\`\`\`bash
+python -m pip install -e .
+pytest
+python examples/basic.py
+python examples/recovery_demo.py
+\`\`\`
 
-    from flowgrid import RunJournal, Task, Workflow
-    workflow = Workflow([Task("extract", lambda _: 3)])
-    with RunJournal("runs.sqlite") as journal:
-        report = workflow.execute(journal=journal, run_id="demo-001")
-        print(journal.run_status("demo-001"))
-        print(journal.events("demo-001"))
+## Recovery contract and limits
 
-## v0.2.0
+The original concurrent executor and the opt-in recovery runner are separate. Recovery is sequential and requires a caller-supplied workflow revision. Only JSON-compatible task outputs are checkpointed. A crash after a side effect but before its checkpoint can repeat that side effect; tasks must be idempotent. Use one owner per run. No process isolation, hard timeout, forced cancellation or distributed scheduler is provided.
 
-- DAG validation and bounded parallel execution.
-- Bounded task retries and fail/skip dependency semantics.
-- SQLite audit journal for task-state transitions and run outcomes.
-- Reopenable run history; task results and callables are intentionally not persisted.
-- Python 3.11–3.13 CI.
+See [v0.9 implementation notes](docs/v0.9.md) and the [v1.0 release gate](docs/v1.0-release-checklist.md).
 
-See docs/design.md. This is an in-process educational engine, not a durable distributed orchestrator. Timeouts, cancellation, process isolation and automatic recovery are not implemented.
+## License
+
+MIT; see [LICENSE](LICENSE).
