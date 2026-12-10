@@ -4,6 +4,8 @@ from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from enum import Enum
+import math
+import time
 from types import MappingProxyType
 from typing import Any, Callable, Mapping, Protocol
 
@@ -32,10 +34,16 @@ class Task:
     run: Callable[[Mapping[str, Any]], Any]
     dependencies: tuple[str, ...] = ()
     retries: int = 0
+    retry_delay: float = 0.0
+    backoff_multiplier: float = 2.0
 
     def __post_init__(self) -> None:
         if not self.name or not self.name.strip():
             raise WorkflowError("task name must be non-empty")
+        if not math.isfinite(self.retry_delay) or not 0 <= self.retry_delay <= 60:
+            raise WorkflowError("retry_delay must be between 0 and 60 seconds")
+        if not math.isfinite(self.backoff_multiplier) or not 1 <= self.backoff_multiplier <= 10:
+            raise WorkflowError("backoff_multiplier must be between 1 and 10")
         if self.retries < 0:
             raise WorkflowError("retries cannot be negative")
         if len(set(self.dependencies)) != len(self.dependencies):
@@ -122,11 +130,15 @@ class Workflow:
 
         def invoke(task: Task, snapshot: Mapping[str, Any]) -> tuple[Any, int]:
             last_error: Exception | None = None
+            delay = task.retry_delay
             for attempt in range(1, task.retries + 2):
                 try:
                     return task.run(snapshot), attempt
                 except Exception as exc:
                     last_error = exc
+                    if attempt <= task.retries and delay > 0:
+                        time.sleep(delay)
+                        delay = min(60.0, delay * task.backoff_multiplier)
             assert last_error is not None
             raise _TaskFailed(str(last_error), task.retries + 1) from last_error
 

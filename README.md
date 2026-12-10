@@ -1,5 +1,9 @@
 # FlowGrid
 
+## v0.4.0 milestone
+
+Task retry_delay and backoff_multiplier configure bounded exponential delay between attempts. Retry waits occupy a worker; no hard timeout or forced cancellation.
+
 ## v0.3.0 milestone
 
 Export a workflow and optional execution report as Graphviz DOT via flowgrid.visualize.to_dot. Scheduling now limits outstanding futures to max_workers, not just active threads. DOT rendering is external.
