@@ -1,5 +1,7 @@
 # FlowGrid
 
+[Product guide and edition roadmap](docs/product-guide.md) — usage, limits and planned commercial tiers.
+
 **A bounded-concurrency DAG workflow engine for Python.**  
 **Version:** 1.0.0-rc.1 · **Status:** Release candidate, not a distributed orchestrator.
 
