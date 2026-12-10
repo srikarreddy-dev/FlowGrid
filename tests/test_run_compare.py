@@ -44,3 +44,19 @@ def test_compare_latest_task_states(tmp_path):
     assert compare_task_states(path, "a", "a")["changes"] == []
     with pytest.raises(ValueError):
         compare_task_states(path, "a", "missing")
+
+
+def test_workflow_revision():
+    from flowgrid.engine import Task, Workflow
+    from flowgrid.run_compare import verify_workflow_revision, workflow_fingerprint
+
+    calls = []
+    a = Task("a", lambda _: calls.append("a"))
+    b = Task("b", lambda _: calls.append("b"), dependencies=("a",))
+    digest = workflow_fingerprint(Workflow([a, b]), "r1")
+    assert digest == workflow_fingerprint(Workflow([b, a]), "r1")
+    assert not verify_workflow_revision(Workflow([a, b]), "r1", digest)["execution_authorized"]
+    with pytest.raises(ValueError, match="fingerprint"):
+        verify_workflow_revision(Workflow([a, b]), "r2", digest)
+    assert workflow_fingerprint(Workflow([a, Task("b", b.run, retries=1)]), "r1") != digest
+    assert calls == []

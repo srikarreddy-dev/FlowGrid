@@ -63,3 +63,32 @@ def compare_task_states(path, baseline, candidate):
         for name in sorted(before.keys() | after.keys())
         if before.get(name) != after.get(name)
     ]}
+
+
+def workflow_fingerprint(workflow, revision):
+    """Hash structural configuration, not callable implementations or closure state."""
+    import hashlib
+    import json
+
+    if not isinstance(revision, str) or not revision.strip() or len(revision) > 128:
+        raise ValueError("invalid workflow revision")
+    if len(workflow.tasks) > 10000:
+        raise ValueError("workflow too large")
+    tasks = [{"name": task.name, "dependencies": sorted(task.dependencies),
+              "retries": task.retries, "retry_delay": task.retry_delay,
+              "backoff_multiplier": task.backoff_multiplier}
+             for task in sorted(workflow.tasks, key=lambda task: task.name)]
+    raw = json.dumps({"schema_version": 1, "revision": revision, "tasks": tasks},
+                     sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    if len(raw) > 1048576:
+        raise ValueError("workflow profile too large")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def verify_workflow_revision(workflow, revision, expected_sha256):
+    """Fail closed if a reviewed structural fingerprint changes; does not execute tasks."""
+    actual = workflow_fingerprint(workflow, revision)
+    if actual != expected_sha256:
+        raise ValueError("workflow fingerprint mismatch")
+    return {"schema_version": 1, "revision": revision, "sha256": actual,
+            "execution_authorized": False}
