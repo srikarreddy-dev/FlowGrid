@@ -1,5 +1,9 @@
 # FlowGrid
 
+## v0.9.0 development preview
+
+Explicit JSON-result checkpoint recovery, workflow revision checks, read-only journal pagination and a synthetic resume demo. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+
 ## v0.4.0 milestone
 
 Task retry_delay and backoff_multiplier configure bounded exponential delay between attempts. Retry waits occupy a worker; no hard timeout or forced cancellation.
