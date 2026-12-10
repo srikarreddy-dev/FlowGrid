@@ -44,3 +44,7 @@ Existing MIT grants remain unchanged. Publicly released preview code is not prop
 ## Task comparison preview
 
 Call `compare_task_states(path, baseline, candidate)` from `flowgrid.run_compare` to compare the most recent recorded state and attempt count per task. Added or removed task names have a null side. It uses a read-only SQLite snapshot and rejects more than 10,000 returned rows. No task output or error text is returned. This is metadata comparison, not dependency-cause inference; compare equivalent workflow definitions and do not use the report to resume a run automatically.
+
+## Reviewed baseline workflow (local collaboration preview)
+
+Use `workflow_fingerprint(workflow, revision)` and `verify_workflow_revision(workflow, revision, expected_sha256)` from `flowgrid.run_compare` to pin reviewed task topology and retry settings. A changed revision or configuration fails verification. Callable code, dependencies outside the DAG and closure state are not hashed; use a trusted source revision separately. No tasks run and execution is not authorized.
