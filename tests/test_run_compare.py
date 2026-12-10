@@ -18,3 +18,29 @@ def test_read_only_comparison(tmp_path):
     with pytest.raises(sqlite3.OperationalError):
         compare_runs(tmp_path / "missing.db", "a", "b")
     assert not (tmp_path / "missing.db").exists()
+
+
+def test_compare_latest_task_states(tmp_path):
+    from flowgrid.engine import State
+    from flowgrid.journal import RunJournal
+    from flowgrid.run_compare import compare_task_states
+
+    path = tmp_path / "journal.db"
+    with RunJournal(path) as journal:
+        journal.begin_run("a", ["task"])
+        journal.record("a", "task", State.RUNNING, 0, None)
+        journal.record("a", "task", State.FAILED, 1, "sensitive details")
+        journal.finish_run("a", "failed")
+        journal.begin_run("b", ["task", "new"])
+        journal.record("b", "task", State.SUCCEEDED, 2, None)
+        journal.record("b", "new", State.SUCCEEDED, 1, None)
+        journal.finish_run("b", "succeeded")
+    result = compare_task_states(path, "a", "b")
+    assert result["changes"] == [
+        {"task": "new", "baseline": None, "candidate": {"state": "succeeded", "attempts": 1}},
+        {"task": "task", "baseline": {"state": "failed", "attempts": 1},
+         "candidate": {"state": "succeeded", "attempts": 2}},
+    ]
+    assert compare_task_states(path, "a", "a")["changes"] == []
+    with pytest.raises(ValueError):
+        compare_task_states(path, "a", "missing")
