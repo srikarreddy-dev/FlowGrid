@@ -1,15 +1,29 @@
 # FlowGrid
 
-**Workflow orchestration engine — Python.**
+A dependency-aware workflow engine with DAG validation, bounded concurrent execution, retries and explicit task states.
 
-AI-assisted educational portfolio project.
+## Quick start
 
-## Status
+    python -m pip install -e .
+    python examples/basic.py
+    pytest
 
-Repository initialized; implementation and verification are pending. No release or working capability is claimed yet.
+## Example
 
-## Planned scope
+    from flowgrid import Task, Workflow
+    workflow = Workflow([
+        Task("extract", lambda _: [1, 2, 3]),
+        Task("sum", lambda ctx: sum(ctx["extract"]), ("extract",)),
+    ])
+    report = workflow.execute(max_workers=2)
+    assert report.results["sum"] == 6
 
-DAG validation, task scheduling, retries and execution history.
+## v0.1.0 scope
 
-Development will proceed through versioned milestones with tests, documented limitations and reproducible examples. No production-readiness claim.
+- DAG validation: missing dependencies, duplicate names and cycles rejected.
+- Bounded parallel execution of independent tasks.
+- Immutable result snapshots for task inputs.
+- Bounded retries and explicit succeeded, failed and skipped states.
+- Independent branches continue after another branch fails.
+
+See docs/design.md. This is an in-process educational engine, not a durable distributed orchestrator. Task timeouts, persistence, cancellation and worker recovery are not implemented.
