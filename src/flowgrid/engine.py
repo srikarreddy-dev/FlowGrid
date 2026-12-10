@@ -1,11 +1,11 @@
-"""Validated DAG execution with bounded concurrency and explicit task states."""
+"""Validated DAG execution with bounded concurrency and optional journaling."""
 from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Protocol
 
 
 class WorkflowError(ValueError):
@@ -18,6 +18,12 @@ class State(str, Enum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     SKIPPED = "skipped"
+
+
+class Journal(Protocol):
+    def begin_run(self, run_id: str, task_names: list[str]) -> None: ...
+    def record(self, run_id: str, task_name: str, state: State, attempts: int, error: str | None) -> None: ...
+    def finish_run(self, run_id: str, status: str) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,9 +56,7 @@ class ExecutionReport:
 
     @property
     def succeeded(self) -> bool:
-        return all(x.state in (State.SUCCEEDED, State.SKIPPED) for x in self.outcomes.values()) and all(
-            x.state != State.SKIPPED for x in self.outcomes.values()
-        )
+        return all(x.state == State.SUCCEEDED for x in self.outcomes.values())
 
     @property
     def failed(self) -> bool:
@@ -101,13 +105,20 @@ class Workflow:
         if visited != len(by_name):
             raise WorkflowError("workflow contains a dependency cycle")
 
-    def execute(self, max_workers: int = 4) -> ExecutionReport:
+    def execute(self, max_workers: int = 4, *, journal: Journal | None = None,
+                run_id: str | None = None) -> ExecutionReport:
         if max_workers < 1:
             raise ValueError("max_workers must be at least one")
+        if journal is not None and (not run_id or not run_id.strip()):
+            raise ValueError("run_id is required when a journal is supplied")
         by_name = {task.name: task for task in self.tasks}
         runtime = {name: _Runtime() for name in by_name}
         results: dict[str, Any] = {}
         running: dict[Future[Any], str] = {}
+        if journal is not None:
+            journal.begin_run(run_id, list(by_name))
+            for name in by_name:
+                journal.record(run_id, name, State.PENDING, 0, None)
 
         def invoke(task: Task, snapshot: Mapping[str, Any]) -> tuple[Any, int]:
             last_error: Exception | None = None
@@ -130,11 +141,15 @@ class Workflow:
                     if any(state in (State.FAILED, State.SKIPPED) for state in dependency_states):
                         item.state = State.SKIPPED
                         item.error = "one or more dependencies did not succeed"
+                        if journal is not None:
+                            journal.record(run_id, name, item.state, item.attempts, item.error)
                         changed = True
                         continue
                     if all(state == State.SUCCEEDED for state in dependency_states):
                         snapshot = MappingProxyType(dict(results))
                         item.state = State.RUNNING
+                        if journal is not None:
+                            journal.record(run_id, name, item.state, item.attempts, None)
                         running[pool.submit(invoke, task, snapshot)] = name
                         changed = True
                 if not running:
@@ -160,12 +175,15 @@ class Workflow:
                         item.attempts = 1
                         item.error = str(exc)
                         item.state = State.FAILED
+                    if journal is not None:
+                        journal.record(run_id, name, item.state, item.attempts, item.error)
 
-        outcomes = {
-            name: TaskOutcome(item.state, item.attempts, item.error)
-            for name, item in runtime.items()
-        }
-        return ExecutionReport(MappingProxyType(outcomes), MappingProxyType(dict(results)))
+        outcomes = {name: TaskOutcome(item.state, item.attempts, item.error)
+                    for name, item in runtime.items()}
+        report = ExecutionReport(MappingProxyType(outcomes), MappingProxyType(dict(results)))
+        if journal is not None:
+            journal.finish_run(run_id, "failed" if report.failed else "succeeded")
+        return report
 
 
 class _TaskFailed(RuntimeError):

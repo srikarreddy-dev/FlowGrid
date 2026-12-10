@@ -1,6 +1,6 @@
 # FlowGrid
 
-A dependency-aware workflow engine with DAG validation, bounded concurrent execution, retries and explicit task states.
+A dependency-aware workflow engine with DAG validation, bounded concurrent execution, retries, explicit task states and an optional SQLite run journal.
 
 ## Quick start
 
@@ -8,22 +8,21 @@ A dependency-aware workflow engine with DAG validation, bounded concurrent execu
     python examples/basic.py
     pytest
 
-## Example
+## SQLite journal
 
-    from flowgrid import Task, Workflow
-    workflow = Workflow([
-        Task("extract", lambda _: [1, 2, 3]),
-        Task("sum", lambda ctx: sum(ctx["extract"]), ("extract",)),
-    ])
-    report = workflow.execute(max_workers=2)
-    assert report.results["sum"] == 6
+    from flowgrid import RunJournal, Task, Workflow
+    workflow = Workflow([Task("extract", lambda _: 3)])
+    with RunJournal("runs.sqlite") as journal:
+        report = workflow.execute(journal=journal, run_id="demo-001")
+        print(journal.run_status("demo-001"))
+        print(journal.events("demo-001"))
 
-## v0.1.0 scope
+## v0.2.0
 
-- DAG validation: missing dependencies, duplicate names and cycles rejected.
-- Bounded parallel execution of independent tasks.
-- Immutable result snapshots for task inputs.
-- Bounded retries and explicit succeeded, failed and skipped states.
-- Independent branches continue after another branch fails.
+- DAG validation and bounded parallel execution.
+- Bounded task retries and fail/skip dependency semantics.
+- SQLite audit journal for task-state transitions and run outcomes.
+- Reopenable run history; task results and callables are intentionally not persisted.
+- Python 3.11–3.13 CI.
 
-See docs/design.md. This is an in-process educational engine, not a durable distributed orchestrator. Task timeouts, persistence, cancellation and worker recovery are not implemented.
+See docs/design.md. This is an in-process educational engine, not a durable distributed orchestrator. Timeouts, cancellation, process isolation and automatic recovery are not implemented.
