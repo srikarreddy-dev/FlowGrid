@@ -48,3 +48,7 @@ Call `compare_task_states(path, baseline, candidate)` from `flowgrid.run_compare
 ## Reviewed baseline workflow (local collaboration preview)
 
 Use `workflow_fingerprint(workflow, revision)` and `verify_workflow_revision(workflow, revision, expected_sha256)` from `flowgrid.run_compare` to pin reviewed task topology and retry settings. A changed revision or configuration fails verification. Callable code, dependencies outside the DAG and closure state are not hashed; use a trusted source revision separately. No tasks run and execution is not authorized.
+
+## Audit evidence preview
+
+Use `execution_evidence(path, run_id)` from `flowgrid.run_compare` for ordered event sequence, task name, state, attempt count and run status in one read-only SQLite transaction. Error text and results are excluded. Verify with `verify_execution_evidence(evidence, expected_sha256)` and an independently retained digest. Task names can still be sensitive. This is a bounded snapshot, not a durable authenticated audit trail or proof of task effects.

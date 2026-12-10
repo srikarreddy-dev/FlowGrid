@@ -92,3 +92,43 @@ def verify_workflow_revision(workflow, revision, expected_sha256):
         raise ValueError("workflow fingerprint mismatch")
     return {"schema_version": 1, "revision": revision, "sha256": actual,
             "execution_authorized": False}
+
+
+def execution_evidence(path, run_id):
+    """Capture ordered journal metadata in one read-only transaction."""
+    import hashlib
+    import json
+
+    if not isinstance(run_id, str) or not run_id or len(run_id) > 256:
+        raise ValueError("invalid run ID")
+    uri = Path(path).resolve().as_uri() + "?mode=ro"
+    db = sqlite3.connect(uri, uri=True)
+    try:
+        db.execute("BEGIN")
+        row = db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,)).fetchone()
+        if row is None:
+            raise ValueError("run not found")
+        events = db.execute(
+            "SELECT sequence,task_name,state,attempts FROM events WHERE run_id=? "
+            "ORDER BY sequence LIMIT 10001", (run_id,)).fetchall()
+        if len(events) > 10000:
+            raise ValueError("audit row limit exceeded")
+    finally:
+        db.close()
+    body = {"schema_version": 1, "run_id": run_id, "status": row[0],
+            "events": [{"sequence": seq, "task": task, "state": state, "attempts": attempts}
+                       for seq, task, state, attempts in events]}
+    raw = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return {**body, "evidence_sha256": hashlib.sha256(raw.encode()).hexdigest()}
+
+
+def verify_execution_evidence(evidence, expected_sha256):
+    import hashlib
+    import json
+
+    try:
+        body = {key: value for key, value in evidence.items() if key != "evidence_sha256"}
+        raw = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return evidence["evidence_sha256"] == expected_sha256 == hashlib.sha256(raw.encode()).hexdigest()
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+        return False
