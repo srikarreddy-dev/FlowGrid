@@ -60,3 +60,25 @@ def test_workflow_revision():
         verify_workflow_revision(Workflow([a, b]), "r2", digest)
     assert workflow_fingerprint(Workflow([a, Task("b", b.run, retries=1)]), "r1") != digest
     assert calls == []
+
+
+def test_execution_evidence(tmp_path):
+    from flowgrid.engine import State
+    from flowgrid.journal import RunJournal
+    from flowgrid.run_compare import execution_evidence, verify_execution_evidence
+
+    path = tmp_path / "journal.db"
+    with RunJournal(path) as journal:
+        journal.begin_run("a", ["task"])
+        journal.record("a", "task", State.RUNNING, 0, None)
+        journal.record("a", "task", State.FAILED, 1, "private-error")
+        journal.finish_run("a", "failed")
+    evidence = execution_evidence(path, "a")
+    digest = evidence["evidence_sha256"]
+    assert evidence == execution_evidence(path, "a")
+    assert "private-error" not in str(evidence)
+    assert verify_execution_evidence(evidence, digest)
+    evidence["events"].pop()
+    assert not verify_execution_evidence(evidence, digest)
+    with pytest.raises(ValueError):
+        execution_evidence(path, "missing")
