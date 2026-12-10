@@ -145,7 +145,7 @@ class Workflow:
                             journal.record(run_id, name, item.state, item.attempts, item.error)
                         changed = True
                         continue
-                    if all(state == State.SUCCEEDED for state in dependency_states):
+                    if len(running) < max_workers and all(state == State.SUCCEEDED for state in dependency_states):
                         snapshot = MappingProxyType(dict(results))
                         item.state = State.RUNNING
                         if journal is not None:

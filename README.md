@@ -1,5 +1,9 @@
 # FlowGrid
 
+## v0.3.0 milestone
+
+Export a workflow and optional execution report as Graphviz DOT via flowgrid.visualize.to_dot. Scheduling now limits outstanding futures to max_workers, not just active threads. DOT rendering is external.
+
 A dependency-aware workflow engine with DAG validation, bounded concurrent execution, retries, explicit task states and an optional SQLite run journal.
 
 ## Quick start
