@@ -56,3 +56,7 @@ Use `execution_evidence(path, run_id)` from `flowgrid.run_compare` for ordered e
 ## Release source inventory
 
 Run `python3 tools/release_inventory.py > /tmp/source-inventory.json` from a clean repository root and `python3 tools/release_inventory.py --verify /tmp/source-inventory.json` against the same revision. CI tests the inventory tool and archives a bounded, deterministic manifest of tracked regular files, Git blob IDs and SHA-256 hashes of checkout bytes. Dirty tracked files and unsupported file types fail closed; untracked files are intentionally excluded. This requires a trusted checkout with no concurrent writer, and line-ending conversion can change hashes. It is a source inventory, not a dependency SBOM, signed provenance, reproducible binary build or security certification. Retain the manifest independently.
+
+## Package verification
+
+CI builds the source distribution and wheel, checks distribution metadata with Twine, installs the wheel in a fresh virtual environment outside the source tree, runs pip check and imports the installed module. It archives the packages and SHA-256 checksums as CI artifacts. This is package validation, not publication to a package registry, independent reproducibility or stable release approval. The current release-candidate version is unchanged.
