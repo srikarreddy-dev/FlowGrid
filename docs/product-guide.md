@@ -52,3 +52,7 @@ Use `workflow_fingerprint(workflow, revision)` and `verify_workflow_revision(wor
 ## Audit evidence preview
 
 Use `execution_evidence(path, run_id)` from `flowgrid.run_compare` for ordered event sequence, task name, state, attempt count and run status in one read-only SQLite transaction. Error text and results are excluded. Verify with `verify_execution_evidence(evidence, expected_sha256)` and an independently retained digest. Task names can still be sensitive. This is a bounded snapshot, not a durable authenticated audit trail or proof of task effects.
+
+## Release source inventory
+
+Run `python3 tools/release_inventory.py > /tmp/source-inventory.json` from a clean repository root and `python3 tools/release_inventory.py --verify /tmp/source-inventory.json` against the same revision. CI tests the inventory tool and archives a bounded, deterministic manifest of tracked regular files, Git blob IDs and SHA-256 hashes of checkout bytes. Dirty tracked files and unsupported file types fail closed; untracked files are intentionally excluded. This requires a trusted checkout with no concurrent writer, and line-ending conversion can change hashes. It is a source inventory, not a dependency SBOM, signed provenance, reproducible binary build or security certification. Retain the manifest independently.
