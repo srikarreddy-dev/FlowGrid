@@ -25,3 +25,21 @@ jobs:
       - run: python examples/basic.py
 
       - run: python examples/recovery_demo.py
+
+  source-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/test_release_inventory.py
+      - run: python3 tools/release_inventory.py > "$RUNNER_TEMP/source-inventory.json"
+      - run: python3 tools/release_inventory.py --verify "$RUNNER_TEMP/source-inventory.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-inventory
+          path: ${{ runner.temp }}/source-inventory.json
+          if-no-files-found: error
